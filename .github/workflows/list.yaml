@@ -1,21 +1,19 @@
-on: 
-    push:
-        branches:
-            - main
-jobs: 
-    print-hello:
-         runs-on: ubuntu-latest
+# on: 
+#     push:
+#         branches:
+#             - main
+# jobs: 
+#     print-hello:
+#          runs-on: ubuntu-latest
 
 
 
          
-         steps:
+#          steps:
 
-            - name: cloning
-              uses: actions/checkout@v4
-              with:
-                 repository: 'AbanobAyad22/kubernetes-course'
+#             - name: cloning
+#               uses: actions/checkout@v4
 
 
-            - name: list
-              run: ls -la
+#             - name: list
+#               run: ls -la

@@ -1,0 +1,12 @@
+name: list all files
+description: list files
+
+runs:
+  using: "composite"
+  steps:
+  - name: list all files
+    shell: bash
+    run: | 
+        ls -la
+        cat README.md
+  
