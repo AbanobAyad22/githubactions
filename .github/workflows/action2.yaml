@@ -1,0 +1,22 @@
+on: 
+    push:
+        branches:
+            - main
+jobs: 
+    print-hello:
+         runs-on: ubuntu-latest
+
+
+
+         
+         steps:
+
+            - name: cloning
+              uses: actions/checkout@v4
+
+            - name: my action
+              uses:  ./.github/actions/aws
+              with:
+                access-key: ${{ secrets.AWS_ACCESS_KEY_ID }}  +++++fddfgdfgdfg
+                secret-access-key: ${{ secrets.AWS_SECRET_ID }} fgfddfgdf
+                region: eu-central-1       
