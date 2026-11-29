@@ -12,6 +12,8 @@ jobs:
          steps:
             - name: clone
               run: git clone https://github.com/AbanobAyad22/githubactions.git 
-              
+            - name: cd
+              run: cd githubactions
+
             - name: list
               run: ls -la
