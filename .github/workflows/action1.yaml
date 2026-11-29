@@ -16,5 +16,5 @@ jobs:
 
             - name: my action
               uses:  ./.github/actions/cat
-              with:
-                norhan: file1
+            #   with:
+            #     norhan: file1
