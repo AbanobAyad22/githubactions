@@ -17,6 +17,6 @@ jobs:
             - name: my action
               uses:  ./.github/actions/aws
               with:
-                access-key: ${{ secrets.AWS_ACCESS_KEY_ID }}  +++++fddfgdfgdfg
-                secret-access-key: ${{ secrets.AWS_SECRET_ID }} fgfddfgdf
+                access-key: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                secret-access-key: ${{ secrets.AWS_SECRET_ID }}
                 region: eu-central-1       
