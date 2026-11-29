@@ -13,7 +13,12 @@ jobs:
             - name: clone
               run: git clone https://github.com/AbanobAyad22/githubactions.git 
             - name: cd
-              run: cd ${{ github.event.repository.name }}
+              run: | 
+                echo "${{ github.event.repository.name }}"
+                cd    "${{ github.event.repository.name }}"
+
+
+
 
             - name: list
               run: ls -la
