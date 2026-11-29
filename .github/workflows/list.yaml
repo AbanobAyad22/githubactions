@@ -14,7 +14,7 @@ jobs:
             - name: cloning
               uses: actions/checkout@v4
               with:
-                 repository: 'https://github.com/AbanobAyad22/kubernetes-course.git'
+                 repository: 'AbanobAyad22/kubernetes-course.git'
 
 
             - name: list
