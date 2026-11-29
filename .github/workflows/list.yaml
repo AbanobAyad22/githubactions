@@ -15,7 +15,7 @@ jobs:
             - name: cd
               run: | 
                 echo "${{ github.event.repository.name }}"
-                cd    "${{ github.event.repository.name }}"
+                cd    githubactions
                 ls -la
 
 
