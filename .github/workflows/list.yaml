@@ -10,15 +10,11 @@ jobs:
 
          
          steps:
-            # - name: clone
-            #   run: git clone https://github.com/AbanobAyad22/githubactions.git 
-            # - name: cd
-            #   run: | 
-            #     echo "${{ github.event.repository.name }}"
-            #     cd    githubactions
-            #     ls -la
+
             - name: cloning
               uses: actions/checkout@v4
+              with:
+                 repository: 'https://github.com/AbanobAyad22/kubernetes-course.git'
 
 
             - name: list
