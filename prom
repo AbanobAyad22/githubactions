@@ -8,22 +8,40 @@ aws eks update-kubeconfig \
 # --------------------
 kubectl create namespace monitoring
 # ----------  
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo add prometheus-community \
+  https://prometheus-community.github.io/helm-charts
+
+helm repo update
 ------------------
-helm install monitoring prometheus-community/kube-prometheus-stack \
-  --namespace monitoring
+vim monitoring-values.yaml
+
+grafana:
+  service:
+    type: NodePort
+
+prometheus:
+  service:
+    type: NodePort
+-----------------------------------
+helm template monitoring \
+  prometheus-community/kube-prometheus-stack \
+  --version 94.5.0 \
+  -n monitoring \
+  -f monitoring-values.yaml \
+  > rendered-monitoring.yaml
 # ----------  
+helm install monitoring \
+  prometheus-community/kube-prometheus-stack \
+  --version 94.5.0 \
+  --namespace monitoring \
+  --create-namespace \
+  -f monitoring-values.yaml \
+  --wait \
+  --timeout 10m
+---------------------
 kubectl get pods -n monitoring
 # ----------
 kubectl get svc -n monitoring
-# ----------------
-kubectl patch svc monitoring-grafana \
-  -n monitoring \
-  -p '{"spec":{"type":"NodePort"}}'
-# ---------------
-kubectl patch svc monitoring-kube-prometheus-prometheus \
-  -n monitoring \
-  -p '{"spec":{"type":"NodePort"}}'
 # --------------    
 kubectl get svc -n monitoring
 # ----------------
@@ -124,15 +142,26 @@ kubectl create secret generic alertmanager-gmail \
 kubectl get secret alertmanager-gmail -n monitoring
 # ------------
 
+RUN
+-----
+umask 077
 
+read -rsp "Enter Gmail App Password: " SMTP_APP_PASSWORD
+echo
 
+printf '%s' "$SMTP_APP_PASSWORD" > /tmp/smtp-auth-password
+unset SMTP_APP_PASSWORD
 
+kubectl create secret generic alertmanager-gmail \
+  --from-file=smtp-auth-password=/tmp/smtp-auth-password \
+  -n monitoring \
+  --dry-run=client -o yaml | kubectl apply -f -
 
-
-
-
-
-
+rm -f /tmp/smtp-auth-password
+------------------
+write app password
+---------------------------
+-------------------------------
 
 vim alertmanager-gmail-values.yaml
 -------------
@@ -141,96 +170,77 @@ alertmanager:
     global:
       resolve_timeout: 5m
       smtp_smarthost: 'smtp.gmail.com:587'
-      smtp_from: 'abanoub.ayad.samy@gmail.com'
-      smtp_auth_username: 'abanoub.ayad.samy@gmail.com'
+      smtp_from: 'YOUR_GMAIL_ADDRESS'
+      smtp_auth_username: 'YOUR_GMAIL_ADDRESS'
       smtp_auth_password_file: '/etc/alertmanager/secrets/alertmanager-gmail/smtp-auth-password'
       smtp_require_tls: true
-
-    inhibit_rules:
-      - equal:
-          - namespace
-          - alertname
-        source_matchers:
-          - severity = critical
-        target_matchers:
-          - severity =~ warning|info
-
-      - equal:
-          - namespace
-          - alertname
-        source_matchers:
-          - severity = warning
-        target_matchers:
-          - severity = info
-
-      - equal:
-          - namespace
-        source_matchers:
-          - alertname = InfoInhibitor
-        target_matchers:
-          - severity = info
-
-      - target_matchers:
-          - alertname = InfoInhibitor
-
-    receivers:
-      - name: "null"
-
-      - name: gmail
-        email_configs:
-          - to: 'abanoub.ayad.samy@gmail.com'
-            send_resolved: true
 
     route:
       group_by:
         - namespace
-      group_interval: 5m
+        - pod
+        - alertname
       group_wait: 30s
-      receiver: gmail
+      group_interval: 5m
       repeat_interval: 12h
+      receiver: gmail
       routes:
-        - matchers:
+        - receiver: 'null'
+          matchers:
             - alertname = "Watchdog"
-          receiver: "null"
 
-    templates:
-      - /etc/alertmanager/config/*.tmpl
+    receivers:
+      - name: 'null'
+
+      - name: gmail
+        email_configs:
+          - to: 'YOUR_RECIPIENT_EMAIL'
+            send_resolved: false
 
   alertmanagerSpec:
     secrets:
       - alertmanager-gmail
 
-
-
 # -------------------
 helm upgrade monitoring prometheus-community/kube-prometheus-stack \
+  --version 94.5.0 \
   -n monitoring \
+  -f monitoring-values.yaml \
   -f alertmanager-gmail-values.yaml \
-  --dry-run=server \
-  --debug
+  --wait \
+  --timeout 10m
 # -------------------------
-NOTES:
-kube-prometheus-stack has been installed. Check its status by running:
-  kubectl --namespace monitoring get pods -l "release=monitoring"
-
-Get Grafana 'admin' user password by running:
-
-  kubectl --namespace monitoring get secrets monitoring-grafana -o jsonpath="{.data.admin-password}" | base64 -d ; echo
-
-Access Grafana local instance:
-
-  export POD_NAME=$(kubectl --namespace monitoring get pod -l "app.kubernetes.io/name=grafana,app.kubernetes.io/instance=monitoring" -oname)
-  kubectl --namespace monitoring port-forward $POD_NAME 3000
-
-Get your grafana admin user password by running:
-
-  kubectl get secret --namespace monitoring -l app.kubernetes.io/component=admin-secret -o jsonpath="{.items[0].data.admin-password}" | base64 --decode ; echo
-
-
-Visit https://github.com/prometheus-operator/kube-prometheus for instructions on how to create & configure Alertmanager and Prometheus instances using the Operator.
-
-
-
+--------------------------------
+-----------------------------
+-------------------------------
+cat <<'EOF' > new-pod-created.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: new-pod-created
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: pod-creation-alerts
+      rules:
+        - alert: NewPodCreated
+          expr: |
+            (time() - kube_pod_created) < 120
+          for: 0s
+          labels:
+            severity: warning
+          annotations:
+            summary: "New Pod Created: {{ $labels.pod }}"
+            description: |
+              A new pod has been created.
+              Namespace: {{ $labels.namespace }}
+              Pod: {{ $labels.pod }}
+              UID: {{ $labels.uid }}
+EOF
+--------------------
+kubectl apply -f new-pod-created.yaml
 
 
 
