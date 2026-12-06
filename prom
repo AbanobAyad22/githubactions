@@ -130,16 +130,6 @@ sum(kube_pod_status_phase{phase="Pending"})
 
 
 Visualization: Stat
-
-
-
-# ------------------------------
-kubectl create secret generic alertmanager-gmail \
-  -n monitoring \
-  --from-literal=smtp-auth-username='YOUR_GMAIL@gmail.com' \
-  --from-literal=smtp-auth-password='YOUR_16_CHARACTER_APP_PASSWORD'
-#   ---------------
-kubectl get secret alertmanager-gmail -n monitoring
 # ------------
 
 RUN
@@ -242,58 +232,38 @@ EOF
 --------------------
 kubectl apply -f new-pod-created.yaml
 
-
-
-
-
-
-
-
 ---------------
 
+cat <<'EOF' > imagepullbackoff-alert.yaml
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
-  name: pod-created-alert
+  name: imagepullbackoff-alert
   namespace: monitoring
   labels:
     release: monitoring
 spec:
   groups:
-    - name: kubernetes-pod-events
+    - name: kubernetes-pod-alerts
       rules:
-        - alert: KubernetesPodCreated
+        - alert: KubernetesPodImagePullBackOff
           expr: |
-            time() - kube_pod_created < 6000
-          for: 0s
+            max_over_time(
+              kube_pod_container_status_waiting_reason{
+                reason="ImagePullBackOff"
+              }[5m]
+            ) >= 1
+          for: 1m
           labels:
-            severity: info
+            severity: critical
           annotations:
-            summary: "New Kubernetes Pod Created"
+            summary: "ImagePullBackOff: {{ $labels.namespace }}/{{ $labels.pod }}"
             description: |
-              A new pod was created.
-              Namespace: {{ $labels.namespace }}
-              Pod: {{ $labels.pod }}
+              Container {{ $labels.container }} in pod
+              {{ $labels.namespace }}/{{ $labels.pod }}
+              cannot pull its container image.
+              Please check the image name, tag, registry credentials,
+              and image pull permissions.
+EOF
 -------------
-
-apiVersion: monitoring.coreos.com/v1
-kind: PrometheusRule
-metadata:
-  name: pod-running-alert
-  namespace: monitoring
-  labels:
-    release: monitoring
-spec:
-  groups:
-    - name: pod-running-events
-      rules:
-        - alert: KubernetesPodRunning
-          expr: |
-            kube_pod_status_phase{phase="Running"} == 1
-          labels:
-            severity: info
-          annotations:
-            summary: "Pod is now Running"
-            description: |
-              Pod {{ $labels.pod }} is now Running.
-              Namespace: {{ $labels.namespace }}
+kubectl apply -f imagepullbackoff-alert.yaml
